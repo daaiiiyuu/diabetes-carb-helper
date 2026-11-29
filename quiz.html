@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>標示判讀小測驗</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+    <nav class="topnav">
+        <a href="index.html">醣類計算</a>
+        <a href="rewards.html">點數兌換</a>
+        <a href="quiz.html" class="active">標示判讀小測驗</a>
+        <span class="nav-points">⭐ <b id="navPoints">0</b> 點</span>
+    </nav>
+
+    <h1>標示判讀小測驗</h1>
+    <p class="subtitle">10 題營養標示與餐次醣類判讀。每題第一次答對 +2 點；第一次作答視為前測，之後的作答視為後測。</p>
+
+    <div class="card" id="historyCard"></div>
+
+    <div class="card">
+        <div id="quizArea"></div>
+        <button type="button" onclick="submitQuiz()">送出答案</button>
+        <button type="button" class="secondary" onclick="restart()">重新作答</button>
+        <div id="quizMsg"></div>
+    </div>
+
+    <script src="points.js"></script>
+    <script>
+    function $(id) { return document.getElementById(id); }
+
+    // ===== 題目（數值皆為示意，只用於練習計算）=====
+    // answer = 正確選項的索引（從 0 開始）
+    const QUESTIONS = [
+        {
+            id: "q1",
+            q: "標示「每一份量 30 公克，本包裝含 2 份，每份碳水化合物 20 公克」。吃完整包，總碳水是多少？",
+            options: ["20 公克", "40 公克", "60 公克", "10 公克"],
+            answer: 1,
+            explain: "整包 = 2 份，20 g × 2 份 = 40 g。"
+        },
+        {
+            id: "q2",
+            q: "同上一題的點心，只吃半包，總碳水是多少？",
+            options: ["10 公克", "40 公克", "20 公克", "30 公克"],
+            answer: 2,
+            explain: "半包 = 2 份 ÷ 2 = 1 份，20 g × 1 份 = 20 g。"
+        },
+        {
+            id: "q3",
+            q: "標示只寫「每 100 公克：碳水化合物 60 公克」。實際吃了 25 公克，總碳水是多少？",
+            options: ["15 公克", "60 公克", "25 公克", "6 公克"],
+            answer: 0,
+            explain: "60 g × (25 ÷ 100) = 15 g。"
+        },
+        {
+            id: "q4",
+            q: "飲料標示「每 100 毫升：碳水化合物 10 公克」。喝了 300 毫升，總碳水是多少？",
+            options: ["10 公克", "3 公克", "100 公克", "30 公克"],
+            answer: 3,
+            explain: "10 g × (300 ÷ 100) = 30 g。"
+        },
+        {
+            id: "q5",
+            q: "標示「每一份量 40 公克，每份碳水化合物 15 公克」。實際吃了 60 公克，總碳水是多少？",
+            options: ["15 公克", "22.5 公克", "30 公克", "60 公克"],
+            answer: 1,
+            explain: "60 g ÷ 40 g = 1.5 份，15 g × 1.5 = 22.5 g。"
+        },
+        {
+            id: "q6",
+            q: "標示「每份碳水化合物 20 公克、糖 6 公克」。吃 1 份，這一項應記錄的總碳水是多少？",
+            options: ["26 公克", "14 公克", "20 公克", "6 公克"],
+            answer: 2,
+            explain: "糖已包含在碳水化合物內，不能再相加；總碳水記 20 g，糖 6 g 另外列出參考。"
+        },
+        {
+            id: "q7",
+            q: "標示「每一份量 25 公克，本包裝含 4 份」。整包的重量大約是多少？",
+            options: ["25 公克", "4 公克", "29 公克", "100 公克"],
+            answer: 3,
+            explain: "25 g × 4 份 = 100 g。"
+        },
+        {
+            id: "q8",
+            q: "自動擷取（OCR）出來的數字顯示「信心偏低」，最適當的做法是？",
+            options: ["直接相信系統的數字", "對照包裝原圖，修正數值與單位後再計算", "改用網路上同類商品的數字", "跳過這項食品不記錄"],
+            answer: 1,
+            explain: "OCR 可能讀錯數字或單位，低信心時應先對照原圖人工核對。"
+        },
+        {
+            id: "q9",
+            q: "沒有設定本餐目標時，系統會怎麼做？",
+            options: ["只顯示已記錄的數值，不做目標對照", "自動套用 45 公克", "依血糖自動計算目標", "不允許加入紀錄"],
+            answer: 0,
+            explain: "目標必須由使用者依個人計畫輸入；未設定時只顯示數值，不做目標分級。"
+        },
+        {
+            id: "q10",
+            q: "下列哪一項是本系統會做的事？",
+            options: ["調整胰島素劑量", "預測飯後血糖", "把標示換算成本次食用的總碳水", "推薦下一餐該吃什麼"],
+            answer: 2,
+            explain: "本系統只負責把包裝標示換算成本次總碳水並記錄，不調整藥物、不預測血糖、不推薦餐點。"
+        }
+    ];
+
+    // ===== 畫題目 =====
+    function renderQuiz() {
+        $("quizArea").innerHTML = QUESTIONS.map(function (item, i) {
+            const opts = item.options.map(function (o, j) {
+                return '<label><input type="radio" name="' + item.id + '" value="' + j + '"> ' + o + "</label>";
+            }).join("");
+            return '<div class="quiz-q" id="box-' + item.id + '">' +
+                "<b>" + (i + 1) + ". " + item.q + "</b>" +
+                '<div class="options">' + opts + "</div>" +
+                '<div class="explain hidden" id="ex-' + item.id + '"></div>' +
+                "</div>";
+        }).join("");
+    }
+
+    // ===== 前測／後測紀錄 =====
+    function renderHistory() {
+        const h = loadJSON("quizHistory", []);
+        const done = loadJSON("quizDone", []).length;
+        if (h.length === 0) {
+            $("historyCard").innerHTML = "<h2>作答紀錄</h2><p>尚未作答。第一次作答的成績會記為前測。</p>";
+            return;
+        }
+        const first = h[0];
+        const last = h[h.length - 1];
+        const diff = last.score - first.score;
+        $("historyCard").innerHTML =
+            "<h2>作答紀錄</h2>" +
+            "<p>前測（第一次）：<b>" + first.score + "／10</b>（" + first.time + "）</p>" +
+            (h.length > 1
+                ? "<p>後測（最近一次）：<b>" + last.score + "／10</b>（" + last.time + "）　進步：<b>" + (diff >= 0 ? "+" : "") + diff + " 題</b></p>"
+                : "") +
+            "<p>已答對過的題目：" + done + "／10（已領取 " + done * RULES.QUIZ.points + " 點）</p>";
+    }
+
+    // ===== 送出 =====
+    function submitQuiz() {
+        const unanswered = QUESTIONS.filter(function (item) {
+            return !document.querySelector('input[name="' + item.id + '"]:checked');
+        });
+        if (unanswered.length > 0) {
+            $("quizMsg").innerHTML = '<div class="msg error">還有 ' + unanswered.length + " 題未作答。</div>";
+            return;
+        }
+
+        const correctIds = [];
+        QUESTIONS.forEach(function (item) {
+            const pick = Number(document.querySelector('input[name="' + item.id + '"]:checked').value);
+            const ok = pick === item.answer;
+            if (ok) correctIds.push(item.id);
+            $("box-" + item.id).className = "quiz-q " + (ok ? "correct" : "wrong");
+            const ex = $("ex-" + item.id);
+            ex.classList.remove("hidden");
+            ex.innerHTML = (ok ? "✅ 答對！" : "❌ 正確答案：" + item.options[item.answer] + "。") + item.explain;
+        });
+
+        // 記錄成績（前測／後測）
+        const h = loadJSON("quizHistory", []);
+        h.push({ time: new Date().toLocaleString("zh-TW", { hour12: false }), score: correctIds.length });
+        saveJSON("quizHistory", h);
+
+        // 給點：只有「第一次答對」的題目
+        const pts = awardForQuiz(correctIds);
+        $("quizMsg").innerHTML =
+            '<div class="msg ' + (pts > 0 ? "points" : "info") + '">本次答對 ' + correctIds.length + "／10 題" +
+            (pts > 0 ? "，獲得 " + pts + " 點！" : "（這些題目先前已領過點數）") + "</div>";
+
+        renderHistory();
+        window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    function restart() {
+        renderQuiz();
+        $("quizMsg").innerHTML = "";
+    }
+
+    renderQuiz();
+    renderHistory();
+    </script>
+</body>
+
+</html>

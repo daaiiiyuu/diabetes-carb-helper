@@ -1,0 +1,209 @@
+/* ===== 共用樣式：index / rewards / quiz 三頁共用 ===== */
+:root {
+    --green: #26765d;
+    --green2: #398c70;
+    --green-dark: #286c55;
+    --text: #294a40;
+    --bg: #f2f7f4;
+    --line: #d3e3d9;
+    --soft: #e1f1e7;
+    --warn-bg: #fff6dd;
+    --warn: #8a6400;
+    --err-bg: #fdeaea;
+    --err: #a23b3b;
+}
+
+* { box-sizing: border-box; }
+
+body {
+    font-family: "PingFang TC", "Microsoft JhengHei", "Noto Sans TC", sans-serif;
+    background-color: var(--bg);
+    color: var(--text);
+    max-width: 900px;
+    margin: 0 auto;
+    padding: 24px 16px 60px;
+    line-height: 1.6;
+}
+
+/* 上方導覽列 */
+.topnav { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+.topnav a {
+    text-decoration: none;
+    color: var(--green);
+    background: #fff;
+    border: 1px solid var(--line);
+    padding: 6px 14px;
+    border-radius: 999px;
+    font-size: 15px;
+}
+.topnav a.active { background: var(--green2); color: #fff; border-color: var(--green2); }
+.topnav .nav-points { margin-left: auto; font-size: 15px; align-self: center; }
+
+h1 { color: var(--green); font-size: 32px; margin: 8px 0 4px; }
+.subtitle { margin: 0; color: #4f7366; }
+h2 { color: #34745f; margin: 0 0 12px; font-size: 22px; }
+h3 { color: #496e61; margin: 16px 0 8px; }
+
+/* 白色卡片 */
+.card {
+    background-color: #fff;
+    padding: 24px;
+    margin-top: 20px;
+    border-radius: 15px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+}
+
+.step-tag {
+    display: inline-block;
+    background: var(--soft);
+    color: var(--green);
+    font-weight: bold;
+    border-radius: 6px;
+    padding: 0 8px;
+    margin-right: 6px;
+    font-size: 16px;
+}
+
+/* 安全界線提示 */
+.safety {
+    background: #fff;
+    border-left: 5px solid var(--green2);
+    padding: 12px 16px;
+    border-radius: 8px;
+    margin-top: 16px;
+    font-size: 15px;
+}
+
+/* 四步驟流程 */
+.steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 16px; }
+.steps div {
+    background: #fff;
+    border-radius: 10px;
+    padding: 10px;
+    text-align: center;
+    font-size: 14px;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.05);
+}
+.steps b { display: block; color: var(--green); font-size: 17px; }
+
+/* 表單 */
+.field { margin: 14px 0; }
+.field > label { display: block; font-weight: bold; margin-bottom: 4px; }
+.field small { display: block; color: #6a8a7e; }
+
+input[type="text"],
+input[type="number"],
+select {
+    padding: 10px;
+    border: 1px solid #bdd5c7;
+    border-radius: 8px;
+    font-size: 16px;
+    width: 100%;
+    max-width: 320px;
+    background: #fff;
+    color: inherit;
+    font-family: inherit;
+}
+
+.inline { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.inline input { max-width: 170px; }
+.inline select { max-width: 110px; }
+
+.radio-group { display: flex; gap: 16px; flex-wrap: wrap; }
+.radio-group label { display: flex; align-items: center; gap: 4px; cursor: pointer; }
+
+/* 按鈕 */
+button {
+    background-color: var(--green2);
+    color: #fff;
+    border: none;
+    border-radius: 8px;
+    padding: 10px 18px;
+    margin: 4px 4px 4px 0;
+    font-size: 16px;
+    cursor: pointer;
+    font-family: inherit;
+}
+button:hover { background-color: var(--green-dark); }
+button.secondary { background: var(--soft); color: var(--green); }
+button.secondary:hover { background: #cfe6d8; }
+button.link { background: none; color: var(--err); padding: 4px 8px; font-size: 14px; }
+button.link:hover { background: var(--err-bg); }
+button:disabled { background: #b9c9c1; color: #fff; cursor: not-allowed; }
+
+/* 兩欄（原圖 ↔ 欄位，方便對照） */
+.two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+@media (max-width: 700px) {
+    .two-col { grid-template-columns: 1fr; }
+    .steps { grid-template-columns: repeat(2, 1fr); }
+}
+
+.photo-box {
+    border: 2px dashed #aac6b5;
+    border-radius: 10px;
+    background: #e9f2ec;
+    min-height: 220px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #789387;
+    overflow: hidden;
+    text-align: center;
+    padding: 8px;
+}
+.photo-box img { max-width: 100%; max-height: 460px; display: block; }
+
+/* 自動擷取後需核對的欄位 */
+.flag-warn input { border-color: #e0b000; background: var(--warn-bg); }
+.note { font-size: 14px; margin-top: 4px; }
+.note.warn { color: var(--warn); }
+.note.ok { color: var(--green); }
+
+/* 訊息框 */
+.msg { padding: 12px 16px; border-radius: 8px; margin-top: 12px; }
+.msg.error { background: var(--err-bg); color: var(--err); }
+.msg.info { background: var(--soft); }
+.msg.points { background: var(--warn-bg); color: #6b4e00; }
+
+#result { background: var(--soft); padding: 15px; border-radius: 8px; }
+.formula { font-size: 14px; color: #4f7366; margin-top: 6px; }
+
+.big { font-size: 30px; font-weight: bold; color: var(--green); }
+
+.progress { height: 14px; background: #e6efe9; border-radius: 7px; overflow: hidden; margin: 8px 0; }
+.progress div { height: 100%; background: var(--green2); width: 0; transition: width 0.3s; }
+
+/* 紀錄清單 */
+.record-list { list-style: none; padding: 0; margin: 0; }
+.record-list li {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 12px;
+    border-bottom: 1px solid var(--line);
+    padding: 10px 0;
+}
+.record-list .meta { font-size: 13px; color: #6a8a7e; }
+.empty { color: #789387; }
+
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; padding: 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: #496e61; font-size: 15px; }
+.plus { color: var(--green); font-weight: bold; }
+.minus { color: var(--err); font-weight: bold; }
+
+/* 兌換商品 */
+.reward-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 14px; }
+.reward { border: 1px solid var(--line); border-radius: 12px; padding: 16px; text-align: center; }
+.reward .icon { font-size: 40px; }
+.reward .cost { color: var(--green); font-weight: bold; }
+
+/* 測驗 */
+.quiz-q { border: 1px solid var(--line); border-left: 5px solid var(--line); border-radius: 10px; padding: 14px 16px; margin: 14px 0; }
+.quiz-q.correct { border-left-color: var(--green2); }
+.quiz-q.wrong { border-left-color: var(--err); }
+.quiz-q .options label { display: block; padding: 4px 0; cursor: pointer; }
+.quiz-q .explain { font-size: 14px; margin-top: 8px; }
+
+.hidden { display: none !important; }
+footer { margin-top: 30px; font-size: 13px; color: #6a8a7e; }
