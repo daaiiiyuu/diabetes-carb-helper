@@ -1,4 +1,4 @@
-/* ===== 共用樣式：index / rewards / quiz 三頁共用 ===== */
+/* ===== 共用樣式：index / history / rewards / quiz 四頁共用 ===== */
 :root {
     --green: #26765d;
     --green2: #398c70;
@@ -136,6 +136,10 @@ button:disabled { background: #b9c9c1; color: #fff; cursor: not-allowed; }
 @media (max-width: 700px) {
     .two-col { grid-template-columns: 1fr; }
     .steps { grid-template-columns: repeat(2, 1fr); }
+    h1 { font-size: 26px; }
+    .card { padding: 18px; }
+    .topnav a { padding: 6px 11px; font-size: 14px; }
+    .topnav .nav-points { width: 100%; text-align: right; }
 }
 
 .photo-box {
@@ -155,6 +159,7 @@ button:disabled { background: #b9c9c1; color: #fff; cursor: not-allowed; }
 
 /* 自動擷取後需核對的欄位 */
 .flag-warn input { border-color: #e0b000; background: var(--warn-bg); }
+.flag-ok input { border-color: var(--green2); background: #f0f8f3; }
 .note { font-size: 14px; margin-top: 4px; }
 .note.warn { color: var(--warn); }
 .note.ok { color: var(--green); }
@@ -164,6 +169,8 @@ button:disabled { background: #b9c9c1; color: #fff; cursor: not-allowed; }
 .msg.error { background: var(--err-bg); color: var(--err); }
 .msg.info { background: var(--soft); }
 .msg.points { background: var(--warn-bg); color: #6b4e00; }
+.msg.warn { background: var(--warn-bg); color: var(--warn); border-left: 4px solid #e0b000; }
+.msg button { margin-top: 8px; }
 
 #result { background: var(--soft); padding: 15px; border-radius: 8px; }
 .formula { font-size: 14px; color: #4f7366; margin-top: 6px; }
@@ -184,6 +191,23 @@ button:disabled { background: #b9c9c1; color: #fff; cursor: not-allowed; }
     padding: 10px 0;
 }
 .record-list .meta { font-size: 13px; color: #6a8a7e; }
+.record-list .actions { display: flex; flex-shrink: 0; }
+.record-list li.editing { background: var(--warn-bg); border-radius: 8px; padding-left: 8px; padding-right: 8px; }
+button.link.edit { color: var(--green); }
+button.link.edit:hover { background: var(--soft); }
+button.link:disabled { background: none; color: #8aa79a; }
+
+/* 一般說明小字 */
+.meta { font-size: 13px; color: #6a8a7e; font-weight: normal; }
+
+/* 卡片內的小節標題（例如 04 記錄） */
+.step-sub { margin-top: 24px; font-size: 20px; }
+
+/* 歷史紀錄頁 */
+.day { border-top: 1px solid var(--line); padding-top: 4px; }
+.day:first-child { border-top: none; }
+.day h3 { margin-bottom: 4px; }
+.meal-block { margin: 6px 0 12px 4px; }
 .empty { color: #789387; }
 
 table { width: 100%; border-collapse: collapse; }

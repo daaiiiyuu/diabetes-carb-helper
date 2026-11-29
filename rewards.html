@@ -5,6 +5,10 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>點數兌換區</title>
+    <meta name="theme-color" content="#398c70">
+    <link rel="manifest" href="manifest.webmanifest">
+    <link rel="icon" href="icons/icon-192.png" type="image/png">
+    <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
     <link rel="stylesheet" href="style.css">
 </head>
 
@@ -12,6 +16,7 @@
 
     <nav class="topnav">
         <a href="index.html">醣類計算</a>
+        <a href="history.html">歷史紀錄</a>
         <a href="rewards.html" class="active">點數兌換</a>
         <a href="quiz.html">標示判讀小測驗</a>
         <span class="nav-points">⭐ <b id="navPoints">0</b> 點</span>
@@ -41,6 +46,7 @@
         <h2>可兌換的禮物</h2>
         <div class="reward-grid" id="rewardGrid"></div>
         <div id="redeemMessage"></div>
+        <p class="meta">原型說明：點數與兌換序號目前只存在你自己的瀏覽器中，用於展示集點流程；正式上線需要後端帳號與伺服器端驗證，才能防止點數被竄改並核銷序號。</p>
     </div>
 
     <!-- 點數紀錄 -->
@@ -55,7 +61,7 @@
     <p>
         <a href="index.html">← 返回醣類計算首頁</a>
 
-        <button type="button" class="link" onclick="resetAll()">清除所有資料（示範用）</button>
+        <button type="button" class="link" onclick="resetAll()">清除所有資料（示範用，建議先到「歷史紀錄」下載備份）</button>
     </p>
 
     <script src="points.js"></script>
@@ -67,11 +73,11 @@
         const quizDone = loadJSON("quizDone", []).length;
         const goalDone = localStorage.getItem("goalBonus") === "1";
         const rows = [
-            ["加入本餐紀錄", "+" + RULES.RECORD.points, "每日 " + RULES.RECORD.dailyLimit + " 次", "今日 " + getDailyCount("reward") + "／" + RULES.RECORD.dailyLimit],
+            ["加入本餐紀錄（刪除紀錄會扣回）", "+" + RULES.RECORD.points, "每日 " + RULES.RECORD.dailyLimit + " 次", "今日 " + getDailyCount("reward") + "／" + RULES.RECORD.dailyLimit],
             ["附標示原圖並勾選「已核對」", "+" + RULES.PHOTO_CHECK.points, "每日 " + RULES.PHOTO_CHECK.dailyLimit + " 次", "今日 " + getDailyCount("photo") + "／" + RULES.PHOTO_CHECK.dailyLimit],
             ["第一次設定餐次目標", "+" + RULES.GOAL.points, "一次", goalDone ? "已領取" : "未領取"],
             ["連續記錄滿 " + RULES.STREAK.days + " 天", "+" + RULES.STREAK.points, "每滿 " + RULES.STREAK.days + " 天", "目前連續 " + getStreak() + " 天"],
-            ["標示判讀小測驗（每題第一次答對）", "+" + RULES.QUIZ.points + "／題", "共 10 題", "已答對 " + quizDone + "／10"]
+            ["標示判讀小測驗（每題第一次答對，前測／後測／練習皆可）", "+" + RULES.QUIZ.points + "／題", "共 10 題", "已答對 " + quizDone + "／10"]
         ];
         $("ruleTable").innerHTML = rows.map(function (r) {
             return "<tr><td>" + r[0] + '</td><td class="plus">' + r[1] + "</td><td>" + r[2] + "</td><td>" + r[3] + "</td></tr>";
@@ -103,7 +109,7 @@
         $("logTable").innerHTML = log.map(function (l) {
             const cls = l.change >= 0 ? "plus" : "minus";
             const sign = l.change >= 0 ? "+" : "";
-            return "<tr><td>" + l.time + "</td><td>" + l.desc + '</td><td class="' + cls + '">' + sign + l.change + "</td></tr>";
+            return "<tr><td>" + l.time + "</td><td>" + escapeHTML(l.desc) + '</td><td class="' + cls + '">' + sign + l.change + "</td></tr>";
         }).join("");
     }
 
@@ -138,9 +144,7 @@
     // 清除所有資料（Demo 前重設用）
     function resetAll() {
         if (!confirm("確定要清除所有點數與飲食紀錄嗎？此動作無法復原。")) return;
-        ["points", "pointLog", "rewardDate", "rewardCount", "photoDate", "photoCount", "goalBonus",
-         "streak", "quizDone", "quizHistory", "redeemed", "mealRecords", "mealTargets", "records"]
-            .forEach(function (k) { localStorage.removeItem(k); });
+        STORAGE_KEYS.forEach(function (k) { localStorage.removeItem(k); });
         $("redeemMessage").innerHTML = "";
         refreshNavPoints();
         renderAll();

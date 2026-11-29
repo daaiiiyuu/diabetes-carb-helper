@@ -5,6 +5,10 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>標示判讀小測驗</title>
+    <meta name="theme-color" content="#398c70">
+    <link rel="manifest" href="manifest.webmanifest">
+    <link rel="icon" href="icons/icon-192.png" type="image/png">
+    <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
     <link rel="stylesheet" href="style.css">
 </head>
 
@@ -12,20 +16,22 @@
 
     <nav class="topnav">
         <a href="index.html">醣類計算</a>
+        <a href="history.html">歷史紀錄</a>
         <a href="rewards.html">點數兌換</a>
         <a href="quiz.html" class="active">標示判讀小測驗</a>
         <span class="nav-points">⭐ <b id="navPoints">0</b> 點</span>
     </nav>
 
     <h1>標示判讀小測驗</h1>
-    <p class="subtitle">10 題營養標示與餐次醣類判讀。每題第一次答對 +2 點；第一次作答視為前測，之後的作答視為後測。</p>
+    <p class="subtitle">10 題營養標示與餐次醣類判讀，每題第一次答對 +2 點。流程：前測 → 使用系統一段時間 → 後測 → 自由練習。</p>
 
     <div class="card" id="historyCard"></div>
 
     <div class="card">
+        <div id="phaseInfo"></div>
         <div id="quizArea"></div>
-        <button type="button" onclick="submitQuiz()">送出答案</button>
-        <button type="button" class="secondary" onclick="restart()">重新作答</button>
+        <button type="button" id="submitBtn" onclick="submitQuiz()">送出答案</button>
+        <button type="button" id="restartBtn" class="secondary hidden" onclick="startRound()">再練習一次</button>
         <div id="quizMsg"></div>
     </div>
 
@@ -34,7 +40,7 @@
     function $(id) { return document.getElementById(id); }
 
     // ===== 題目（數值皆為示意，只用於練習計算）=====
-    // answer = 正確選項的索引（從 0 開始）
+    // answer = 正確選項在 options 裡的索引（從 0 開始）；畫面上的題目與選項順序每次會隨機打亂
     const QUESTIONS = [
         {
             id: "q1",
@@ -45,7 +51,7 @@
         },
         {
             id: "q2",
-            q: "同上一題的點心，只吃半包，總碳水是多少？",
+            q: "標示「每一份量 30 公克，本包裝含 2 份，每份碳水化合物 20 公克」。只吃半包，總碳水是多少？",
             options: ["10 公克", "40 公克", "20 公克", "30 公克"],
             answer: 2,
             explain: "半包 = 2 份 ÷ 2 = 1 份，20 g × 1 份 = 20 g。"
@@ -107,12 +113,62 @@
             explain: "本系統只負責把包裝標示換算成本次總碳水並記錄，不調整藥物、不預測血糖、不推薦餐點。"
         }
     ];
+    const N = QUESTIONS.length;
+    const DAY = 24 * 60 * 60 * 1000;
 
-    // ===== 畫題目 =====
+    // ===== 作答紀錄（含舊版資料轉換）=====
+    // 每筆：{ phase: "pre" | "post" | "practice", ts: 時間戳記, time: 顯示用時間, score }
+    function loadHistory() {
+        const h = loadJSON("quizHistory", []);
+        // 舊版沒有 phase：第 1 筆 = 前測、第 2 筆 = 後測、其餘 = 練習
+        h.forEach(function (e, i) {
+            if (!e.phase) e.phase = i === 0 ? "pre" : i === 1 ? "post" : "practice";
+            if (!e.ts) e.ts = 0;
+        });
+        return h;
+    }
+    function find(h, phase) { return h.find(function (e) { return e.phase === phase; }); }
+
+    function startOfDay(ts) { const d = new Date(ts); d.setHours(0, 0, 0, 0); return d.getTime(); }
+
+    // 後測開放條件的進度
+    function postGate(pre) {
+        const days = Math.floor((startOfDay(Date.now()) - startOfDay(pre.ts)) / DAY);
+        const recs = loadJSON("mealRecords", []).filter(function (r) { return r.id > pre.ts; }).length;
+        return {
+            days: days, recs: recs,
+            ok: days >= RULES.QUIZ_POST.minDays && recs >= RULES.QUIZ_POST.minRecords
+        };
+    }
+
+    // 目前階段："pre" 前測｜"locked" 等待後測開放｜"post" 後測｜"practice" 練習
+    function currentPhase() {
+        const h = loadHistory();
+        const pre = find(h, "pre");
+        if (!pre) return "pre";
+        if (find(h, "post")) return "practice";
+        return postGate(pre).ok ? "post" : "locked";
+    }
+
+    // ===== 隨機排序（Fisher–Yates）=====
+    function shuffle(arr) {
+        const a = arr.slice();
+        for (let i = a.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            const t = a[i]; a[i] = a[j]; a[j] = t;
+        }
+        return a;
+    }
+
+    // ===== 畫題目：題目順序與選項順序都打亂；選項的 value 存「原始索引」，判分不受順序影響 =====
+    let phase = "pre";
+
     function renderQuiz() {
-        $("quizArea").innerHTML = QUESTIONS.map(function (item, i) {
-            const opts = item.options.map(function (o, j) {
-                return '<label><input type="radio" name="' + item.id + '" value="' + j + '"> ' + o + "</label>";
+        const order = shuffle(QUESTIONS);
+        $("quizArea").innerHTML = order.map(function (item, i) {
+            const idx = shuffle(item.options.map(function (_, j) { return j; }));
+            const opts = idx.map(function (j) {
+                return '<label><input type="radio" name="' + item.id + '" value="' + j + '"> ' + item.options[j] + "</label>";
             }).join("");
             return '<div class="quiz-q" id="box-' + item.id + '">' +
                 "<b>" + (i + 1) + ". " + item.q + "</b>" +
@@ -122,24 +178,63 @@
         }).join("");
     }
 
-    // ===== 前測／後測紀錄 =====
-    function renderHistory() {
-        const h = loadJSON("quizHistory", []);
-        const done = loadJSON("quizDone", []).length;
-        if (h.length === 0) {
-            $("historyCard").innerHTML = "<h2>作答紀錄</h2><p>尚未作答。第一次作答的成績會記為前測。</p>";
+    function startRound() {
+        phase = currentPhase();
+        $("quizMsg").innerHTML = "";
+        $("restartBtn").classList.add("hidden");
+
+        if (phase === "locked") {
+            const g = postGate(find(loadHistory(), "pre"));
+            $("phaseInfo").innerHTML =
+                "<h2>後測尚未開放</h2>" +
+                "<p>為了讓前測與後測的比較有意義，前測不公布答案，且需要先實際使用系統一段時間：</p>" +
+                "<ul>" +
+                "<li>" + (g.days >= RULES.QUIZ_POST.minDays ? "✅" : "⏳") + " 距離前測至少 " + RULES.QUIZ_POST.minDays + " 天（目前 " + g.days + " 天）</li>" +
+                "<li>" + (g.recs >= RULES.QUIZ_POST.minRecords ? "✅" : "⏳") + " 前測後新增至少 " + RULES.QUIZ_POST.minRecords + " 筆飲食紀錄（目前 " + g.recs + " 筆）</li>" +
+                "</ul>" +
+                '<p><a href="index.html">→ 前往醣類計算新增紀錄</a></p>';
+            $("quizArea").innerHTML = "";
+            $("submitBtn").classList.add("hidden");
             return;
         }
-        const first = h[0];
-        const last = h[h.length - 1];
-        const diff = last.score - first.score;
-        $("historyCard").innerHTML =
-            "<h2>作答紀錄</h2>" +
-            "<p>前測（第一次）：<b>" + first.score + "／10</b>（" + first.time + "）</p>" +
-            (h.length > 1
-                ? "<p>後測（最近一次）：<b>" + last.score + "／10</b>（" + last.time + "）　進步：<b>" + (diff >= 0 ? "+" : "") + diff + " 題</b></p>"
-                : "") +
-            "<p>已答對過的題目：" + done + "／10（已領取 " + done * RULES.QUIZ.points + " 點）</p>";
+
+        const info = {
+            pre: "<h2>前測</h2><p class=\"meta\">作答後只公布總分、不公布各題答案，之後才能和後測比較。請依自己目前的理解作答。</p>",
+            post: "<h2>後測</h2><p class=\"meta\">題目和前測相同，但順序與選項已重新排列。送出後會公布每題解答，並和前測比較。</p>",
+            practice: "<h2>練習模式</h2><p class=\"meta\">前測、後測都已完成，這裡的成績不列入前後測比較，送出後立即看解答。</p>"
+        };
+        $("phaseInfo").innerHTML = info[phase];
+        $("submitBtn").classList.remove("hidden");
+        $("submitBtn").disabled = false;
+        renderQuiz();
+    }
+
+    // ===== 作答紀錄卡 =====
+    function renderHistory() {
+        const h = loadHistory();
+        const pre = find(h, "pre");
+        const post = find(h, "post");
+        const practice = h.filter(function (e) { return e.phase === "practice"; });
+        const done = loadJSON("quizDone", []).length;
+
+        if (!pre) {
+            $("historyCard").innerHTML = "<h2>作答紀錄</h2><p>尚未作答。第一次作答會記為前測。</p>";
+            return;
+        }
+        let html = "<h2>作答紀錄</h2>" +
+            "<p>前測：<b>" + pre.score + "／" + N + "</b>（" + (pre.time || "舊版紀錄") + "）</p>";
+        if (post) {
+            const diff = post.score - pre.score;
+            html += "<p>後測：<b>" + post.score + "／" + N + "</b>（" + post.time + "）　變化：<b>" + (diff >= 0 ? "+" : "") + diff + " 題</b></p>";
+        } else {
+            html += "<p>後測：尚未進行</p>";
+        }
+        if (practice.length > 0) {
+            const best = Math.max.apply(null, practice.map(function (e) { return e.score; }));
+            html += "<p>練習：" + practice.length + " 次，最佳 " + best + "／" + N + "</p>";
+        }
+        html += '<p class="meta">已答對過的題目：' + done + "／" + N + "（已領取 " + done * RULES.QUIZ.points + " 點）</p>";
+        $("historyCard").innerHTML = html;
     }
 
     // ===== 送出 =====
@@ -155,35 +250,50 @@
         const correctIds = [];
         QUESTIONS.forEach(function (item) {
             const pick = Number(document.querySelector('input[name="' + item.id + '"]:checked').value);
-            const ok = pick === item.answer;
-            if (ok) correctIds.push(item.id);
-            $("box-" + item.id).className = "quiz-q " + (ok ? "correct" : "wrong");
-            const ex = $("ex-" + item.id);
-            ex.classList.remove("hidden");
-            ex.innerHTML = (ok ? "✅ 答對！" : "❌ 正確答案：" + item.options[item.answer] + "。") + item.explain;
+            if (pick === item.answer) correctIds.push(item.id);
         });
+        const score = correctIds.length;
 
-        // 記錄成績（前測／後測）
-        const h = loadJSON("quizHistory", []);
-        h.push({ time: new Date().toLocaleString("zh-TW", { hour12: false }), score: correctIds.length });
+        // 鎖住作答
+        document.querySelectorAll("#quizArea input").forEach(function (el) { el.disabled = true; });
+        $("submitBtn").disabled = true;
+
+        // 前測不公布各題對錯；後測與練習公布解答
+        if (phase !== "pre") {
+            QUESTIONS.forEach(function (item) {
+                const ok = correctIds.indexOf(item.id) !== -1;
+                $("box-" + item.id).className = "quiz-q " + (ok ? "correct" : "wrong");
+                const ex = $("ex-" + item.id);
+                ex.classList.remove("hidden");
+                ex.innerHTML = (ok ? "✅ 答對！" : "❌ 正確答案：" + item.options[item.answer] + "。") + item.explain;
+            });
+        }
+
+        const h = loadHistory();
+        const pre = find(h, "pre");
+        h.push({ phase: phase, ts: Date.now(), time: nowText(), score: score });
         saveJSON("quizHistory", h);
 
-        // 給點：只有「第一次答對」的題目
         const pts = awardForQuiz(correctIds);
-        $("quizMsg").innerHTML =
-            '<div class="msg ' + (pts > 0 ? "points" : "info") + '">本次答對 ' + correctIds.length + "／10 題" +
-            (pts > 0 ? "，獲得 " + pts + " 點！" : "（這些題目先前已領過點數）") + "</div>";
+        const ptsText = pts > 0 ? "獲得 " + pts + " 點！" : "（答對的題目先前已領過點數）";
+        let msg;
+        if (phase === "pre") {
+            msg = "前測完成：答對 " + score + "／" + N + " 題，" + ptsText +
+                "<br>前測不公布各題答案。使用系統 " + RULES.QUIZ_POST.minDays + " 天以上、新增 " + RULES.QUIZ_POST.minRecords + " 筆紀錄後，就能進行後測。";
+        } else if (phase === "post") {
+            const diff = score - pre.score;
+            msg = "後測完成：答對 " + score + "／" + N + " 題（前測 " + pre.score + " 題，變化 " + (diff >= 0 ? "+" : "") + diff + " 題），" + ptsText;
+        } else {
+            msg = "練習完成：答對 " + score + "／" + N + " 題，" + ptsText;
+        }
+        $("quizMsg").innerHTML = '<div class="msg ' + (pts > 0 ? "points" : "info") + '">' + msg + "</div>";
 
         renderHistory();
+        if (currentPhase() === "practice") $("restartBtn").classList.remove("hidden");
         window.scrollTo({ top: 0, behavior: "smooth" });
     }
 
-    function restart() {
-        renderQuiz();
-        $("quizMsg").innerHTML = "";
-    }
-
-    renderQuiz();
+    startRound();
     renderHistory();
     </script>
 </body>

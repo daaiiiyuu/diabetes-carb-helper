@@ -1,6 +1,6 @@
 // ===== 營養標示欄位擷取（關鍵詞／版面規則版）=====
 // 輸入：OCR 回傳的文字行 [{ text, conf }]，conf 為 0–100 的信心值
-// 輸出：每一份量、本包裝份數、總碳水、糖、標示基準，以及各欄位的信心值
+// 輸出：每一份量、本包裝份數、總碳水、糖、標示基準，以及各欄位的信心值與「雙欄交叉驗證」結果
 // 註：PDF 規劃的 PaddleOCR + TF-IDF 分類器完成後，可直接替換這支檔案的 parseLabel
 
 const LOW_CONF = 75;   // 信心低於這個值 → 標示「請核對」
@@ -25,6 +25,30 @@ function numbersIn(s) {
     return out;
 }
 
+// ===== 雙欄交叉驗證 =====
+// 台灣營養標示常同時列「每份」與「每 100 公克（毫升）」兩欄，兩欄必須滿足：
+//     每 100 欄 ≈ 每份欄 × 100 ÷ 每一份量
+// 標示數值本身有四捨五入（最多差 0.5），換算後誤差會被放大 100 ÷ 每一份量 倍，
+// 所以容許誤差 = 0.5 × 100 ÷ 份量（每份欄的進位誤差）＋ 0.5（每 100 欄自己的進位誤差）
+function columnsAgree(perServing, per100, servingSize) {
+    const expected = perServing * 100 / servingSize;
+    const tol = 0.5 * 100 / servingSize + 0.5;
+    return Math.abs(expected - per100) <= tol;
+}
+
+// 回傳 "match"（一致）｜"swapped"（兩欄順序相反，已自動改用正確那欄）｜"mismatch"（對不起來）｜null（無法驗證）
+function crossCheck(item, servingSize) {
+    if (!item || !item.all || item.all.length < 2 || !(servingSize > 0)) return null;
+    const a = item.all[0], b = item.all[1];
+    if (columnsAgree(a, b, servingSize)) return "match";
+    if (columnsAgree(b, a, servingSize)) {
+        item.value = b;               // 第 2 個數字才是「每份」
+        item.all = [b, a].concat(item.all.slice(2));
+        return "swapped";
+    }
+    return "mismatch";
+}
+
 function parseLabel(rawLines) {
     const lines = rawLines
         .map(function (l) { return { text: normalizeLine(l.text || ""), conf: Number(l.conf) || 0 }; })
@@ -45,8 +69,8 @@ function parseLabel(rawLines) {
         basis: null,            // "serving" | "100g" | "100ml"
         servingSize: null,      // { value, unit, conf }
         servingsPerPack: null,  // { value, conf }
-        carbs: null,            // { value, conf }
-        sugar: null             // { value, conf }
+        carbs: null,            // { value, conf, all, check }
+        sugar: null             // { value, conf, all, check }
     };
 
     lines.forEach(function (l) {
@@ -75,14 +99,14 @@ function parseLabel(rawLines) {
         if (!result.carbs && /碳水|化合物/.test(t)) {
             const after = t.replace(/^.*?(碳水化合物|化合物|碳水)/, "");
             const nums = numbersIn(after);
-            if (nums.length > 0) result.carbs = { value: nums[0], conf: l.conf, all: nums };
+            if (nums.length > 0) result.carbs = { value: nums[0], conf: l.conf, all: nums, check: null };
         }
 
         // 糖 6.0 公克（排除碳水那一行、代糖、糖醇）
         if (!result.sugar && !/碳水|化合物/.test(t) && /(^|[^代])[糖醣](?!醇)/.test(t)) {
             const after = t.replace(/^.*?[糖醣]/, "");
             const nums = numbersIn(after);
-            if (nums.length > 0) result.sugar = { value: nums[0], conf: l.conf, all: nums };
+            if (nums.length > 0) result.sugar = { value: nums[0], conf: l.conf, all: nums, check: null };
         }
     });
 
@@ -94,10 +118,17 @@ function parseLabel(rawLines) {
         result.basis = unit100 === "mL" ? "100ml" : "100g";
     }
 
+    // ---- 雙欄交叉驗證：同時有「每份」「每 100」兩欄，且份量單位與每 100 欄單位相同時才做 ----
+    if (result.basis === "serving" && has100 && result.servingSize && result.servingSize.unit === unit100) {
+        const ss = result.servingSize.value;
+        if (result.carbs) result.carbs.check = crossCheck(result.carbs, ss);
+        if (result.sugar) result.sugar.check = crossCheck(result.sugar, ss);
+    }
+
     return result;
 }
 
 // 讓 Node.js 也能載入做測試（瀏覽器中忽略）
 if (typeof module !== "undefined") {
-    module.exports = { parseLabel: parseLabel, normalizeLine: normalizeLine, LOW_CONF: LOW_CONF };
+    module.exports = { parseLabel: parseLabel, normalizeLine: normalizeLine, columnsAgree: columnsAgree, LOW_CONF: LOW_CONF };
 }
